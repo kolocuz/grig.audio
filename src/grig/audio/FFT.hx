@@ -31,6 +31,12 @@ class FFT
     private var n:Int;
     private var logN:Int;
 
+    // Scratch buffers reused on every calcFreq() call: real/imaginary pairs instead of
+    // Boxed Complex objects, so a 60 fps analyzer stops allocating n structs per frame.
+    private var _real = new Array<Float>();
+    private var _imag = new Array<Float>();
+    private var _freq = new Array<Float>();
+
     public function new(n:Int = 512) {
         hamming.resize(n);
         reversed.resize(n);
@@ -39,6 +45,10 @@ class FFT
         this.n = n;
         logN = Std.int(log(2.0, n));
         generateTables();
+
+        _real.resize(n);
+        _imag.resize(n);
+        _freq.resize(Std.int(n / 2));
     }
 
     // This should be moved to a utility class somewhere
@@ -81,23 +91,34 @@ class FFT
      * operations.  Each group contains (2^s)/2 butterflies, and each butterfly has
      * a span of (2^s)/2.  The twiddle factors are nth roots of unity where n = 2^s.
      */
-    private function doFFT(a:Array<Complex>) {
+    private function doFFT() {
         var half:Int = 1;                   // (2^s)/2
-        var inv = Std.int(a.length / 2);    // N/(2^s)
+        var inv = Std.int(n / 2);           // N/(2^s)
 
         // loop through steps
         while (inv > 0) {
             // loop through groups
             var g:Int = 0;
-            while (g < a.length) {
+            while (g < n) {
                 // loop through butterflies
                 var b:Int = 0;
                 var r:Int = 0;
                 while (b < half) {
-                    var even = a[g + b];
-                    var odd = roots[r] * a[g + half + b];
-                    a[g + b] = even + odd;
-                    a[g + half + b] = even - odd;
+                    var er = _real[g + b];
+                    var ei = _imag[g + b];
+
+                    // odd = roots[r] * a[g + half + b], inlined to avoid temporary Complex objects
+                    var wr = roots[r].real;
+                    var wi = roots[r].imag;
+                    var xr = _real[g + half + b];
+                    var xi = _imag[g + half + b];
+                    var oddR = wr * xr - wi * xi;
+                    var oddI = wr * xi + wi * xr;
+
+                    _real[g + b] = er + oddR;
+                    _imag[g + b] = ei + oddI;
+                    _real[g + half + b] = er - oddR;
+                    _imag[g + half + b] = ei - oddI;
                     b++;
                     r += inv;
                 }
@@ -114,24 +135,28 @@ class FFT
     public function calcFreq(data:Array<Float>):Array<Float> {
         // input is filtered by a Hamming window
         // input values are in bit-reversed order
-        var a = new Array<Complex>();
-        var freq = new Array<Float>();
-        a.resize(n);
-        freq.resize(Std.int(n / 2));
-        for (i in 0...a.length)
-            a[reversed[i]] = { real: data[i] * hamming[i], imag: 0.0 };
+        for (i in 0...n) {
+            var j = reversed[i];
+            _real[j] = data[i] * hamming[i];
+            _imag[j] = 0.0;
+        }
 
-        doFFT(a);
-        // trace('${a[30]} ${a[100]}');
+        doFFT();
 
         // output values are divided by N
         // frequencies from 1 to N/2-1 are doubled
-        for (i in 0...Std.int(n/2))
-            freq[i] = 2 * Complex.abs(a[1 + i]) / n;
+        var halfN = Std.int(n / 2);
+        for (i in 0...halfN) {
+            var re = _real[1 + i];
+            var im = _imag[1 + i];
+            _freq[i] = 2 * Math.sqrt(re * re + im * im) / n;
+        }
 
         // frequency N/2 is not doubled
-        freq[Std.int(n / 2) - 1] = Complex.abs(a[Std.int(n / 2)]) / n;
+        var reLast = _real[halfN];
+        var imLast = _imag[halfN];
+        _freq[halfN - 1] = Math.sqrt(reLast * reLast + imLast * imLast) / n;
 
-        return freq;
+        return _freq;
     }
 }
