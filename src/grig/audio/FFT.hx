@@ -27,7 +27,8 @@ class FFT
 
     private var hamming = new Array<Float>();   // hamming window, scaled to sum to 1
     private var reversed = new Array<Int>();    // bit-reversal table
-    private var roots = new Array<Complex>();   // N-th roots of unity
+    private var _rootRe = new Array<Float>();   // real parts of N-th roots of unity
+    private var _rootIm = new Array<Float>();   // imaginary parts of N-th roots of unity
     private var n:Int;
     private var logN:Int;
 
@@ -40,7 +41,8 @@ class FFT
     public function new(n:Int = 512) {
         hamming.resize(n);
         reversed.resize(n);
-        roots.resize(Std.int(n / 2));
+        _rootRe.resize(Std.int(n / 2));
+        _rootIm.resize(Std.int(n / 2));
 
         this.n = n;
         logN = Std.int(log(2.0, n));
@@ -81,8 +83,11 @@ class FFT
             hamming[i] = 1 - 0.85 * Math.cos(i * (TWO_PI / n));
         for (i in 0...reversed.length)
             reversed[i] = bitReverse(i);
-        for (i in 0...Std.int(n / 2))
-            roots[i] = Complex.exp(new Complex(0, i * (TWO_PI / n)));
+        for (i in 0...Std.int(n / 2)) {
+            var angle = i * (TWO_PI / n);
+            _rootRe[i] = Math.cos(angle);
+            _rootIm[i] = Math.sin(angle);
+        }
     }
 
     /* 
@@ -107,9 +112,9 @@ class FFT
                     var er = _real[g + b];
                     var ei = _imag[g + b];
 
-                    // odd = roots[r] * a[g + half + b], inlined to avoid temporary Complex objects
-                    var wr = roots[r].real;
-                    var wi = roots[r].imag;
+                    // odd = roots[r] * a[g + half + b], flat tables avoid object dereferences
+                    var wr = _rootRe[r];
+                    var wi = _rootIm[r];
                     var xr = _real[g + half + b];
                     var xi = _imag[g + half + b];
                     var oddR = wr * xr - wi * xi;
