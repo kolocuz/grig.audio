@@ -27,7 +27,7 @@ class UInt8ArrayTools
         if (bitsPerSample == 8) {    
             newBuffer.resize(data.length);
             for (i in 0...data.length) {
-                newBuffer[i] = data[i] / 128.0;
+                newBuffer[i] = (data[i] - 128) / 128.0;
             }	
         }
         else if (bitsPerSample == 16) {

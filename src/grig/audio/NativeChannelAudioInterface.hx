@@ -16,15 +16,22 @@ class CallbackNativeChannel extends NativeChannel
 
     override function onSample(buf:haxe.io.Float32Array)
     {
+        if (audioInterface.audioCallback == null) {
+            for (i in 0...buf.length) buf[i] = 0.0;
+            return;
+        }
+
         var streamInfo = new grig.audio.AudioStreamInfo();
         var currentTime = new AudioTime(Timer.stamp() - startTime);
         streamInfo.inputTime = currentTime;
         streamInfo.outputTime = currentTime;
         streamInfo.callbackTime = currentTime;
-        
-        audioInterface.audioCallback(new AudioBuffer([], audioInterface.sampleRate),
-                                     new AudioBuffer([new AudioChannel(buf)], audioInterface.sampleRate),
-                                     audioInterface.sampleRate, streamInfo);
+
+        var inputBuffer = new AudioBuffer<Float32>(0, 0, audioInterface.sampleRate);
+        var outputBuffer = new AudioBuffer<Float32>(1, buf.length, audioInterface.sampleRate);
+        for (i in 0...buf.length) outputBuffer[0][i] = buf[i];
+        audioInterface.audioCallback(inputBuffer, outputBuffer, audioInterface.sampleRate, streamInfo);
+        for (i in 0...buf.length) buf[i] = outputBuffer[0][i];
     }
 
     public function new(bufferSize:Int, _audioInterface:NativeChannelAudioInterface)
@@ -80,16 +87,16 @@ class NativeChannelAudioInterface
     private function fillMissingOptions(options:AudioInterfaceOptions)
     {
         if (options.bufferSize == null) options.bufferSize = 1024;
-        if (options.inputNumChannels != null && options.inputNumChannels > 0) throw 'No input support in NativeChannelAudioInterface';
-        if (options.outputNumChannels != null && options.outputNumChannels > 1) throw 'Only support for one channel in NativeChannelAudioInterface';
-        if (options.sampleRate != null && options.sampleRate != sampleRate) throw 'Unsupported sampleRate: ${options.sampleRate}';
+        if (options.inputNumChannels != null && options.inputNumChannels > 0) throw new Error(InternalError, 'No input support in NativeChannelAudioInterface');
+        if (options.outputNumChannels != null && options.outputNumChannels > 1) throw new Error(InternalError, 'Only support for one channel in NativeChannelAudioInterface');
+        if (options.sampleRate != null && options.sampleRate != sampleRate) throw new Error(InternalError, 'Unsupported sampleRate: ${options.sampleRate}');
     }
 
     public function openPort(options:AudioInterfaceOptions):Surprise<AudioInterface, tink.core.Error>
     {
         return Future.async(function(_callback) {
             try {
-                if (isOpen) throw 'Already opened channel';
+                if (isOpen) throw new Error(InternalError, 'Already opened channel');
                 fillMissingOptions(options);
                 nativeChannel = new CallbackNativeChannel(options.bufferSize, this);
                 isOpen = true;

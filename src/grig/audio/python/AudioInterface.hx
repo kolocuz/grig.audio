@@ -28,6 +28,7 @@ extern class PyAudio
     public function get_device_info_by_host_api_device_index(host_api_index:Int, host_api_device_index:Int):Dict<String, Dynamic>;
     public function is_format_supported(rate:Float, inputDevice:NInt, inputChannels:NInt, inputFormat:NInt, outputDevice:NInt, outputChannels:NInt, outputFormat:NInt):Bool;
     public function open(args:VarArgs<Dynamic>, kwargs:KwArgs<Dynamic>):Stream;
+    public function terminate():Void;
 }
 
 @:pythonImport('pyaudio', 'Stream')
@@ -77,8 +78,8 @@ class AudioInterface
             var kwargs = new Dict<String, Dynamic>();
             kwargs.set('dtype', grig.audio.python.numpy.Numpy.float32);
             var inputDataInterleaved = grig.audio.python.numpy.Numpy.frombuffer(input, kwargs);
-            var inputData:Ndarray = python.Syntax.code('[{0}[idx::{1}] for idx in range({1})]', inputDataInterleaved, outputNumChannels);
-            // var inputData:Ndarray = grig.audio.python.numpy.Numpy.zeros(python.Tuple2.make(outputNumChannels, Std.int(frameCount)));
+            var inputData:Ndarray = python.Syntax.code('[{0}[idx::{1}] for idx in range({1})]', inputDataInterleaved, inputNumChannels);
+            // var inputData:Ndarray = grig.audio.python.numpy.Numpy.zeros(python.Tuple2.make(inputNumChannels, Std.int(frameCount)));
             inputBuffer = AudioBuffer.ofNativeArray(inputData, sampleRate);
         }
         else if (inputBuffer == null) {
@@ -106,7 +107,9 @@ class AudioInterface
         streamInfo.outputTime = new AudioTime(timeInfo.get('outputBufferDacTime'));
         streamInfo.callbackTime = new AudioTime(timeInfo.get('currentTime'));
 
-        audioCallback(inputBuffer, outputBuffer, sampleRate, streamInfo);
+        if (audioCallback != null) {
+            audioCallback(inputBuffer, outputBuffer, sampleRate, streamInfo);
+        }
 
         var outputArrayArgs = new Tuple<Ndarray>(cast [for (i in 0...outputBuffer.numChannels) outputBuffer[i]]);
         var output = grig.audio.python.numpy.Numpy.dstack(outputArrayArgs).flatten().astype('float32').tobytes();
@@ -129,6 +132,7 @@ class AudioInterface
             var api = grig.audio.PortAudioHelper.apiFromName(apiInfo.get('name'));
             apis.push(api);
         }
+        pyAudio.terminate();
         return apis;
     }
 
@@ -214,7 +218,7 @@ class AudioInterface
     {
         return Future.async(function(_callback) {
             try {
-                if (isOpen) throw 'Already opened port';
+                if (isOpen) throw new Error(InternalError, 'Already opened port');
                 processOptions(options);
                 var args = [Std.int(sampleRate), outputNumChannels, sampleFormat]; // pyaudio doesn't let you specify input/output channels separately so we're hoping for the best..
                 var kwargs = new Dict<String, Dynamic>();
@@ -240,6 +244,7 @@ class AudioInterface
         stream.stop_stream();
         stream = null;
         isOpen = false;
+        pyAudio.terminate();
     }
 
     public function setCallback(_audioCallback:AudioCallback):Void

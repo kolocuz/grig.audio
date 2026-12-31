@@ -44,7 +44,7 @@ class AudioBufferData
     // }
 
     public function resample(ratio:Float, repitch:Bool = false):AudioBuffer {
-        if (ratio == 0) return new AudioBuffer(0, 0, 44100.0);
+        if (ratio == 0) return new AudioBuffer(0, 0, sampleRate);
         var newNumSamples = Math.ceil(numSamples * ratio);
         var newSampleRate = repitch ? sampleRate : sampleRate * ratio;
         var outputData = new AudioBuffer(this.numChannels, newNumSamples, newSampleRate);

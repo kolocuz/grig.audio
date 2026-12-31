@@ -16,7 +16,7 @@ class Macro
 
     public static inline var marquee = 'hxal:';
 
-    private static var environmentNameSetting = "haxe";
+    private static var environmentNameSetting = "cpp";
 
     #if macro
     public static function info(message:String, position:Position):Void {

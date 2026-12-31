@@ -41,9 +41,16 @@ class AudioInterface
     private var outputBuffer:AudioBuffer<Float32>;
     private var streamInfo = new grig.audio.AudioStreamInfo();
 
+    private static var initializeCount:Int = 0;
+
     private static function onDestruct(audioInterface:AudioInterface)
     {
-        PortAudio.terminate();
+        audioInterface.closePort();
+        initializeCount--;
+        if (initializeCount <= 0) {
+            initializeCount = 0;
+            PortAudio.terminate();
+        }
     }
 
     public function callAudioCallback()
@@ -56,7 +63,10 @@ class AudioInterface
     public function new(api:grig.audio.Api = grig.audio.Api.Unspecified)
     {
         this.api = api;
-        PortAudio.initialize();
+        if (initializeCount == 0) {
+            PortAudio.initialize();
+        }
+        initializeCount++;
         Gc.setFinalizer(this, cpp.Function.fromStaticFunction(onDestruct));
     }
 

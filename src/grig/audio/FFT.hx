@@ -39,6 +39,9 @@ class FFT
     private var _freq = new Array<Float>();
 
     public function new(n:Int = 512) {
+        if (n < 2 || (n & (n - 1)) != 0) {
+            throw "FFT size must be a power of two";
+        }
         hamming.resize(n);
         reversed.resize(n);
         _rootRe.resize(Std.int(n / 2));
@@ -80,7 +83,7 @@ class FFT
     // Generate lookup tables.
     private function generateTables() {
         for (i in 0...n)
-            hamming[i] = 1 - 0.85 * Math.cos(i * (TWO_PI / n));
+            hamming[i] = 0.54 - 0.46 * Math.cos(i * TWO_PI / (n - 1));
         for (i in 0...reversed.length)
             reversed[i] = bitReverse(i);
         for (i in 0...Std.int(n / 2)) {
@@ -142,7 +145,8 @@ class FFT
         // input values are in bit-reversed order
         for (i in 0...n) {
             var j = reversed[i];
-            _real[j] = data[i] * hamming[i];
+            var sample = i < data.length ? data[i] : 0.0;
+            _real[j] = sample * hamming[i];
             _imag[j] = 0.0;
         }
 

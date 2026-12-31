@@ -29,7 +29,7 @@ class FFTVisualization
     private static function computeLogXScale(bands:Int):Array<Float> {
         var xscale = new Array<Float>();
         xscale.resize(bands + 1);
-        xscale[bands] = 0.0;
+        xscale[bands] = Math.pow(256, 1) - 0.5;
         for (i in 0...bands)
             xscale[i] = Math.pow(256, i / bands) - 0.5;
         return xscale;

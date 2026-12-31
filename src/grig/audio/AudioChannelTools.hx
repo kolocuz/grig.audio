@@ -38,10 +38,11 @@ class AudioChannelTools
         #if cpp
         cpp.NativeArray.blit(cast self, start,
                              cast other, otherStart, length);
-        #end
+        #else
         for (i in 0...length) {
             self[start + i] = other[otherStart + i];
         }
+        #end
     }
 
     /**

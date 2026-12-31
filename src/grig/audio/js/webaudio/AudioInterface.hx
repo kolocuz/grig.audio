@@ -38,6 +38,8 @@ class AudioInterface
     public var isOpen(default, null):Bool = false;
     private var sampleRate:Float;
     private var processor:AudioNode;
+    private var mediaStream:js.html.MediaStream;
+    private var inputNode:MediaStreamAudioSourceNode;
 
     private function handleAudioEvent(event:AudioProcessingEvent)
     {
@@ -52,13 +54,11 @@ class AudioInterface
         audioCallback(inputBuffer, event.outputBuffer, event.outputBuffer.sampleRate, streamInfo);
     }
 
-    private function instantiateContext():Void
+    public static function instantiateContext():Void
     {
         if (audioContext == null) {
             audioContext = AudioContextFactory.createAudioContext();
         }
-
-        sampleRate = js.Syntax.code('{0}.sampleRate', audioContext);
     }
 
     public function new(api:grig.audio.Api = grig.audio.Api.Unspecified)
@@ -94,10 +94,16 @@ class AudioInterface
 
     private function requestAudioAccess(options:AudioInterfaceOptions):js.lib.Promise<Null<MediaStreamAudioSourceNode>>
     {
-        instantiateContext();
+        if (options.inputNumChannels == null || options.inputNumChannels <= 0) {
+            return cast js.lib.Promise.resolve(null);
+        }
+        AudioInterface.instantiateContext();
         var promise:js.lib.Promise<js.html.MediaStream> = js.Syntax.code('navigator.mediaDevices.getUserMedia({audio:true})');
         return promise.then(function(mediaStream:js.html.MediaStream) {
-            return js.lib.Promise.resolve(audioContext.createMediaStreamSource(mediaStream));
+            var node = audioContext.createMediaStreamSource(mediaStream);
+            this.mediaStream = mediaStream;
+            this.inputNode = node;
+            return js.lib.Promise.resolve(node);
         }).catchError(function(e:js.lib.Error) {
             return js.lib.Promise.reject(e);
         });
@@ -114,17 +120,20 @@ class AudioInterface
     {
         return Future.async(function(_callback) {
             try {
-                instantiateContext();
-                if (isOpen) throw 'Already opened port';
+                AudioInterface.instantiateContext();
+                sampleRate = js.Syntax.code('{0}.sampleRate', audioContext);
+                if (isOpen) throw new Error(InternalError, 'Already opened port');
                 fillMissingOptions(options);
                 if (options.outputNumChannels > audioContext.destination.channelCount) {
                     _callback(Failure(new Error(InternalError, 'Unsupported number of output channels: ${options.outputNumChannels}')));
+                    return;
                 }
                 requestAudioAccess(options).then(function(inputNode:Null<MediaStreamAudioSourceNode>) {
                     audioContext.resume();
                     if (inputNode != null) {
                         if (options.inputNumChannels > inputNode.channelCount) {
                             _callback(Failure(new Error(InternalError, 'Unsupported number of input channels: ${options.inputNumChannels}')));
+                            return;
                         }
                     }
                     // // Try to create AudioWorklet, fall back to ScriptProcessor on DOMError
@@ -151,6 +160,14 @@ class AudioInterface
     public function closePort():Void
     {
         if (!isOpen) return;
+        if (inputNode != null) {
+            inputNode.disconnect();
+            inputNode = null;
+        }
+        if (mediaStream != null) {
+            for (track in mediaStream.getTracks()) track.stop();
+            mediaStream = null;
+        }
         if (processor != null) {
             processor.disconnect();
             processor = null;

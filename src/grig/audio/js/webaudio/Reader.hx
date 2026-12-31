@@ -18,6 +18,7 @@ class Reader
     {
         return Future.async(function(_callback) {
             try {
+                AudioInterface.instantiateContext();
                 var bytes = input.readAll();
                 AudioInterface.audioContext.decodeAudioData(bytes.getData(), function(buffer:js.html.audio.AudioBuffer) {
                     _callback(Success(buffer));
@@ -25,8 +26,9 @@ class Reader
                     _callback(Failure(new Error(InternalError, 'Failed to load audio data. ${error.message}')));
                 });
             }
-            catch (error:Error) {
-                _callback(Failure(new Error(InternalError, 'Failed to load audio data. ${error.message}')));
+            catch (error:Dynamic) {
+                var message = Std.isOfType(error, Error) ? (cast error : Error).message : Std.string(error);
+                _callback(Failure(new Error(InternalError, 'Failed to load audio data. $message')));
             }
         });
     }

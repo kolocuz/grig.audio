@@ -91,8 +91,8 @@ class ClassDescriptor
                         }
                     }
                     vars.push({name: name, type: type, definedLocation: Defined(field.pos)});
-                case FFun(fun):
-                    trace('fun');
+                case FFun(_):
+                    Macro.error("Functions not supported", field.pos);
                 case FProp(_, _):
                     Macro.error("Properties not supported", field.pos);
             }

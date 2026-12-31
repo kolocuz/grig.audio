@@ -11,11 +11,12 @@ using grig.audio.AudioChannelTools;
 
 class Main
 {
+    private static var interpolator:LinearInterpolator<Float32> = new LinearInterpolator<Float32>();
+
     private static function audioCallbackWithInput(input:grig.audio.AudioBuffer<Float32>, output:grig.audio.AudioBuffer<Float32>, sampleRate:Float, audioStreamInfo:grig.audio.AudioStreamInfo)
     {
         var ratio = 0.25;
         if (input.numChannels < 1) return;
-        var interpolator = new LinearInterpolator<Float32>();
         interpolator.resampleIntoChannel(input[0], output[0], ratio);
         var length = Math.floor(output.numSamples * ratio);
         for (i in 1...Std.int(output.numSamples / length)) {

@@ -83,14 +83,13 @@ abstract Complex(ComplexType) from ComplexType to ComplexType
 	@:op(A / B)
 	inline function div(z:Complex):Complex
 	{
-		var d = Complex.abs(z);
+		var d = Complex.norm(z);
 		return new Complex((this.real * z.real + this.imag * z.imag) / d, (this.imag * z.real - this.real * z.imag) / d);
 	}
 
 	@:op(A / B)
 	inline function divWithFloat(x:Float):Complex
 	{
-		trace(x, this.real * x, this.imag * x);
 		return mulWithFloat(1 / x);
 	}
 
